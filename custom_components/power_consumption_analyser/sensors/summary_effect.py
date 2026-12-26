@@ -1,9 +1,9 @@
 from __future__ import annotations
 from typing import Optional
 from homeassistant.core import callback
-from ..model import PCAData
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .base import BasePCASensor
-from ..const import DOMAIN
+from ..const import DOMAIN, SIGNAL_MEASURE
 
 class SummaryEffectSensor(BasePCASensor):
     _attr_name = "Measurement Summary"
@@ -15,7 +15,7 @@ class SummaryEffectSensor(BasePCASensor):
     @property
     def native_value(self) -> Optional[float]:
         max_avg = 0.0
-        for cid, hist in self.data.measure_history.items():
+        for hist in self.data.measure_history.values():
             effects = [h.get("effect", 0.0) for h in hist]
             if effects:
                 avg = sum(effects) / len(effects)
@@ -54,3 +54,4 @@ class SummaryEffectSensor(BasePCASensor):
         def _on_measure_finished(event):
             self.async_schedule_update_ha_state()
         self.async_on_remove(self.hass.bus.async_listen(f"{DOMAIN}.measure_finished", _on_measure_finished))
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_MEASURE, self.async_write_ha_state))

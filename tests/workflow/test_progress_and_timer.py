@@ -37,6 +37,10 @@ async def test_workflow_progress_and_timer(hass: HomeAssistant, sample_yaml, ena
     await hass.services.async_call(DOMAIN, "start_guided_analysis", {"circuits": circuits[:2], "wait_s": 5}, blocking=True)
     await hass.async_block_till_done()
 
+    # Aufforderung bestaetigen: Sicherung ist aus
+    await hass.services.async_call(DOMAIN, "workflow_finish_current", {}, blocking=True)
+    await hass.async_block_till_done()
+
     # Wait until measurement starts
     for _ in range(10):
         ms = hass.states.get("sensor.power_consumption_analyser_measurement_status")
@@ -62,6 +66,11 @@ async def test_workflow_progress_and_timer(hass: HomeAssistant, sample_yaml, ena
     # Simulate finishing first step by turning off the switch
     await hass.services.async_call("switch", "turn_off", {"entity_id": f"switch.measure_circuit_{circuits[0].lower()}"}, blocking=True)
     await hass.async_block_till_done()
+
+    # Sicherung wieder ein, Vergleichsmessung vorzeitig beenden
+    for _ in range(2):
+        await hass.services.async_call(DOMAIN, "workflow_finish_current", {}, blocking=True)
+        await hass.async_block_till_done()
 
     # After advance, wait for progress update
     for _ in range(5):

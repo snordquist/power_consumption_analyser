@@ -25,6 +25,7 @@ class MeasureDurationNumber(NumberEntity):
     def __init__(self, data: PCAData):
         self._data = data
         self._attr_unique_id = f"{DOMAIN}_measure_duration_s"
+        self.entity_id = f"number.{DOMAIN}_measure_duration"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
             name="Power Consumption Analyser",
@@ -35,18 +36,11 @@ class MeasureDurationNumber(NumberEntity):
     def native_value(self) -> float:
         return float(self._data.measure_duration_s)
 
-    @property
-    def suggested_object_id(self) -> str:
-        return "measure_duration"
 
     async def async_set_native_value(self, value: float) -> None:
         new_val = int(value)
         new_val = max(MIN_S, min(MAX_S, new_val))
-        # If workflow is running, apply at next step; otherwise apply immediately
-        if self._data.workflow_active:
-            self._data._workflow_saved_duration = new_val
-        else:
-            self._data.measure_duration_s = new_val
+        self._data.measure_duration_s = new_val
         # Persist to options if we have an entry
         entry = getattr(self.hass.data.get(DOMAIN), "config_entry", None)
         if entry:
@@ -68,6 +62,7 @@ class MinEffectThresholdNumber(NumberEntity):
     def __init__(self, data: PCAData):
         self._data = data
         self._attr_unique_id = f"{DOMAIN}_min_effect_w"
+        self.entity_id = f"number.{DOMAIN}_min_effect_w"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
             name="Power Consumption Analyser",
@@ -78,9 +73,6 @@ class MinEffectThresholdNumber(NumberEntity):
     def native_value(self) -> float:
         return float(getattr(self._data, "min_effect_w", 0) or 0)
 
-    @property
-    def suggested_object_id(self) -> str:
-        return "min_effect_w"
 
     async def async_set_native_value(self, value: float) -> None:
         new_val = int(value)
@@ -106,6 +98,7 @@ class MinSamplesNumber(NumberEntity):
     def __init__(self, data: PCAData):
         self._data = data
         self._attr_unique_id = f"{DOMAIN}_min_samples"
+        self.entity_id = f"number.{DOMAIN}_min_samples"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
             name="Power Consumption Analyser",
@@ -116,9 +109,6 @@ class MinSamplesNumber(NumberEntity):
     def native_value(self) -> float:
         return float(getattr(self._data, "min_samples", 0) or 0)
 
-    @property
-    def suggested_object_id(self) -> str:
-        return "min_samples"
 
     async def async_set_native_value(self, value: float) -> None:
         new_val = int(value)
@@ -144,6 +134,7 @@ class TrimFractionNumber(NumberEntity):
     def __init__(self, data: PCAData):
         self._data = data
         self._attr_unique_id = f"{DOMAIN}_trim_fraction"
+        self.entity_id = f"number.{DOMAIN}_trim_fraction"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
             name="Power Consumption Analyser",
@@ -154,9 +145,6 @@ class TrimFractionNumber(NumberEntity):
     def native_value(self) -> float:
         return float(getattr(self._data, "trim_fraction", 20))
 
-    @property
-    def suggested_object_id(self) -> str:
-        return "trim_fraction"
 
     async def async_set_native_value(self, value: float) -> None:
         new_val = int(value)
@@ -175,13 +163,14 @@ class PreWaitNumber(NumberEntity):
     _attr_icon = "mdi:timer-sand"
     _attr_native_unit_of_measurement = "s"
     _attr_native_min_value = 0
-    _attr_native_max_value = 30
+    _attr_native_max_value = 120
     _attr_native_step = 1
     _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, data: PCAData):
         self._data = data
         self._attr_unique_id = f"{DOMAIN}_pre_wait_s"
+        self.entity_id = f"number.{DOMAIN}_pre_wait_s"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
             name="Power Consumption Analyser",
@@ -192,13 +181,10 @@ class PreWaitNumber(NumberEntity):
     def native_value(self) -> float:
         return float(getattr(self._data, "pre_wait_s", 0))
 
-    @property
-    def suggested_object_id(self) -> str:
-        return "pre_wait_s"
 
     async def async_set_native_value(self, value: float) -> None:
         new_val = int(value)
-        new_val = max(0, min(30, new_val))
+        new_val = max(0, min(120, new_val))
         self._data.pre_wait_s = new_val
         entry = getattr(self.hass.data.get(DOMAIN), "config_entry", None)
         if entry:
@@ -219,6 +205,7 @@ class DiscardFirstNumber(NumberEntity):
     def __init__(self, data: PCAData):
         self._data = data
         self._attr_unique_id = f"{DOMAIN}_discard_first_n"
+        self.entity_id = f"number.{DOMAIN}_discard_first_n"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
             name="Power Consumption Analyser",
@@ -229,9 +216,6 @@ class DiscardFirstNumber(NumberEntity):
     def native_value(self) -> float:
         return float(getattr(self._data, "discard_first_n", 0))
 
-    @property
-    def suggested_object_id(self) -> str:
-        return "discard_first_n"
 
     async def async_set_native_value(self, value: float) -> None:
         new_val = int(value)
@@ -247,5 +231,5 @@ class DiscardFirstNumber(NumberEntity):
 async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities):
     data: PCAData = hass.data[DOMAIN]
     # Stash entry to allow persisting options from entity
-    setattr(hass.data[DOMAIN], "config_entry", entry)
+    data.config_entry = entry
     async_add_entities([MeasureDurationNumber(data), MinEffectThresholdNumber(data), MinSamplesNumber(data), TrimFractionNumber(data), PreWaitNumber(data), DiscardFirstNumber(data)], True)

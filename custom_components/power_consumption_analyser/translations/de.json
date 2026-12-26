@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Power Consumption Analyser",
+        "data": {
+          "unterverteilung_path": "Pfad zu unterverteilung.yaml",
+          "home_consumption": "Sensor Hausverbrauch",
+          "safe_circuits": "Nie messen (Stromkreise, mit Komma getrennt)",
+          "untracked_number": "Zahl für nicht erfasste Last (optional)",
+          "grid_power": "Sensor Netzleistung (optional)",
+          "tracked_power_sum": "Sensor Summe der Zähler (optional)"
+        },
+        "data_description": {
+          "home_consumption": "Gesamtleistung des Hauses. Den schnellsten Sensor wählen (10 s oder besser); ein langsamer lässt Lastwechsel als nicht erfasst erscheinen."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Messeinstellungen",
+        "data": {
+          "home_consumption": "Sensor Hausverbrauch",
+          "safe_circuits": "Nie messen (Stromkreise, mit Komma getrennt)",
+          "measure_duration_s": "Länge des Messfensters (s)",
+          "pre_wait_s": "Wartezeit nach dem Schalten (s)",
+          "discard_first_n": "Erste Stichproben verwerfen",
+          "min_samples": "Mindestzahl Stichproben",
+          "min_effect_w": "Effekte ignorieren unter (W)",
+          "effect_strategy": "Mittelungsverfahren",
+          "trim_fraction": "Beschnitt (%)",
+          "history_size": "Ergebnisse je Stromkreis"
+        },
+        "data_description": {
+          "home_consumption": "Gesamtleistung des Hauses. Den schnellsten Sensor wählen (10 s oder besser); ein langsamer lässt Lastwechsel als nicht erfasst erscheinen.",
+          "pre_wait_s": "Muss länger sein als die Verzögerung des Haussensors."
+        }
+      }
+    }
+  }
+}

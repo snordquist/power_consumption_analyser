@@ -17,5 +17,13 @@ OPT_MIN_SAMPLES = "min_samples"
 OPT_TRIM_FRACTION = "trim_fraction"
 OPT_PRE_WAIT_S = "pre_wait_s"
 OPT_DISCARD_FIRST_N = "discard_first_n"
+OPT_HISTORY_SIZE = "history_size"
+
+HOME_CONS_KEY = "home_consumption"
+LABEL_NAME = "EnergyMeter"
+
+SIGNAL_MEASURE = f"{DOMAIN}_measure_state"
+SIGNAL_SETTINGS = f"{DOMAIN}_settings"
+SIGNAL_WORKFLOW = f"{DOMAIN}_workflow_state"
 
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH, Platform.BUTTON, Platform.NUMBER, Platform.SELECT]

@@ -1,7 +1,8 @@
 from __future__ import annotations
 from typing import Optional
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from .base import BasePCASensor
-from ..const import DOMAIN
+from ..const import DOMAIN, SIGNAL_SETTINGS
 
 STRAT_NAMES = {
     "average": "Average",
@@ -27,3 +28,6 @@ class SelectedStrategySensor(BasePCASensor):
     def extra_state_attributes(self) -> dict:
         key = getattr(self.data, "effect_strategy", "average")
         return {"key": key}
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(async_dispatcher_connect(self.hass, SIGNAL_SETTINGS, self.async_write_ha_state))

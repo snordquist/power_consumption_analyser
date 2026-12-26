@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import List
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_MEASURE
 from .model import PCAData
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -35,10 +36,9 @@ class StartWorkflowButton(_BaseDeviceButton):
         super().__init__(data)
         self._attr_name = "Start Workflow"
         self._attr_unique_id = f"{DOMAIN}_start_workflow"
+        self.entity_id = "button.start_workflow"
         self._attr_icon = "mdi:play"
-    @property
-    def suggested_object_id(self) -> str:
-        return "start_workflow"
+
     async def async_press(self) -> None:
         await self.hass.services.async_call(DOMAIN, "start_guided_analysis", {}, blocking=False)
 
@@ -47,10 +47,9 @@ class StopWorkflowButton(_BaseDeviceButton):
         super().__init__(data)
         self._attr_name = "Stop Workflow"
         self._attr_unique_id = f"{DOMAIN}_stop_workflow"
+        self.entity_id = "button.stop_workflow"
         self._attr_icon = "mdi:stop"
-    @property
-    def suggested_object_id(self) -> str:
-        return "stop_workflow"
+
     async def async_press(self) -> None:
         await self.hass.services.async_call(DOMAIN, "workflow_stop", {}, blocking=False)
 
@@ -59,18 +58,14 @@ class ResetValuesButton(_BaseDeviceButton):
         super().__init__(data)
         self._attr_name = "Reset Values"
         self._attr_unique_id = f"{DOMAIN}_reset_values"
+        self.entity_id = "button.reset_values"
         self._attr_icon = "mdi:backup-restore"
-    @property
-    def suggested_object_id(self) -> str:
-        return "reset_values"
+
     async def async_press(self) -> None:
-        # Clear measurement results and history and notify sensors to refresh
-        try:
-            self.data.measure_results.clear()
-            self.data.measure_history.clear()
-            self.hass.bus.async_fire(f"{DOMAIN}.measure_finished", {"circuit_id": "reset"})
-        except Exception:
-            pass
+        self.data.measure_results.clear()
+        self.data.measure_history.clear()
+        await self.data.async_save()
+        async_dispatcher_send(self.hass, SIGNAL_MEASURE)
 
 class StartMeasureButton(ButtonEntity):
     _attr_has_entity_name = False
@@ -80,17 +75,12 @@ class StartMeasureButton(ButtonEntity):
         self._circuit_id = circuit_id
         self._attr_name = f"Start Measure {circuit_id}"
         self._attr_unique_id = f"{DOMAIN}_start_measure_{circuit_id.lower()}"
+        self.entity_id = f"button.start_measure_{circuit_id.lower()}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, DOMAIN)},
             name="Power Consumption Analyser",
             manufacturer="Custom",
         )
 
-    @property
-    def suggested_object_id(self) -> str:
-        return f"start_measure_{self._circuit_id.lower()}"
-
     async def async_press(self) -> None:
-        # Pressing the button turns on the corresponding measurement switch
-        entity_id = f"switch.measure_circuit_{self._circuit_id.lower()}"
-        await self.hass.services.async_call("switch", "turn_on", {"entity_id": entity_id}, blocking=True)
+        self.data.measure_switches[self._circuit_id].begin()

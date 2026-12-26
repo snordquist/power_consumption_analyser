@@ -22,17 +22,12 @@ class CountdownSensor(BasePCASensor):
         return f"{DOMAIN}_countdown"
 
     @property
-    def suggested_object_id(self) -> str:
-        # Ensure entity_id is sensor.power_consumption_analyser_countdown
-        return f"{DOMAIN}_countdown"
-
-    @property
     def native_value(self) -> Optional[int]:
         # When inactive, show 0 instead of unknown to avoid dashboard 'unknown'
         if not self.data.workflow_active:
             return 0
         started = self.data.workflow_step_started_at
-        wait_s = int(self.data.workflow_wait_s or 0)
+        wait_s = int(self.data.workflow_step_seconds or 0)
         if not started or wait_s <= 0:
             return 0
         now = datetime.now(timezone.utc)

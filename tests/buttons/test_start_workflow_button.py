@@ -31,6 +31,10 @@ async def test_start_workflow_button(hass: HomeAssistant, sample_yaml, enable_cu
     await hass.services.async_call("button", "press", {"entity_id": "button.start_workflow"}, blocking=True)
     await hass.async_block_till_done()
 
+    # Aufforderung bestaetigen: Sicherung ist aus
+    await hass.services.async_call(DOMAIN, "workflow_finish_current", {}, blocking=True)
+    await hass.async_block_till_done()
+
     # It should start measuring on the first circuit
     # Allow a few cycles for the measurement switch to turn on
     for _ in range(5):

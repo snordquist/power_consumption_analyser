@@ -31,6 +31,12 @@ async def test_trim_fraction_affects_trimmed_mean_runtime(hass: HomeAssistant, s
     cid = next(iter(data.circuits.keys()))
     eid = f"switch.measure_circuit_{cid.lower()}"
 
+    for name, value in (("pre_wait_s", 0), ("discard_first_n", 0)):
+        await hass.services.async_call(
+            "number", "set_value",
+            {"entity_id": f"number.power_consumption_analyser_{name}", "value": value}, blocking=True,
+        )
+
     # First with trim=0% (set number)
     await hass.services.async_call(
         "number",
@@ -44,8 +50,8 @@ async def test_trim_fraction_affects_trimmed_mean_runtime(hass: HomeAssistant, s
     await hass.async_block_till_done()
 
     # generate changes
-    for v in [1000, 110, 100, 120, 90, 105, 115, 2000]:
-        hass.states.async_set("sensor.kitchen_plug_power", v)
+    for v in [-800, 110, 100, 120, 90, 105, 115, -1800]:
+        hass.states.async_set("sensor.home_consumption_now_w", v)
         await hass.async_block_till_done()
 
     await hass.services.async_call("switch", "turn_off", {"entity_id": eid}, blocking=True)
@@ -54,6 +60,11 @@ async def test_trim_fraction_affects_trimmed_mean_runtime(hass: HomeAssistant, s
     s0 = hass.states.get(f"sensor.power_consumption_analyser_circuit_{cid.lower()}_effect")
     assert s0 is not None
     e0 = float(s0.state)
+
+    # Gleicher Ausgangswert fuer die zweite Messung
+    data.recorder._samples.clear()
+    hass.states.async_set("sensor.home_consumption_now_w", 200)
+    await hass.async_block_till_done()
 
     # Now with trim=40%
     await hass.services.async_call(
@@ -67,8 +78,8 @@ async def test_trim_fraction_affects_trimmed_mean_runtime(hass: HomeAssistant, s
     await hass.services.async_call("switch", "turn_on", {"entity_id": eid}, blocking=True)
     await hass.async_block_till_done()
 
-    for v in [1000, 110, 100, 120, 90, 105, 115, 2000]:
-        hass.states.async_set("sensor.kitchen_plug_power", v)
+    for v in [-800, 110, 100, 120, 90, 105, 115, -1800]:
+        hass.states.async_set("sensor.home_consumption_now_w", v)
         await hass.async_block_till_done()
 
     await hass.services.async_call("switch", "turn_off", {"entity_id": eid}, blocking=True)

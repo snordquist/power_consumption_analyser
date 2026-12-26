@@ -1,7 +1,9 @@
 from __future__ import annotations
-from typing import Dict, List, Optional, Set
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Set
 from dataclasses import dataclass, field
+from datetime import datetime
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
 
 from ..const import DOMAIN
 
@@ -27,56 +29,50 @@ class PCAData:
         # energy meter mappings
         self.energy_meters_by_circuit: Dict[str, List[str]] = {}
         self.meter_to_circuit: Dict[str, str] = {}
-        # label-based meters and label tracking
+        # Zaehler mit dem Label „EnergyMeter“
         self.label_meters: Set[str] = set()
-        self.energy_label_id: Optional[str] = None
-        self.devices_with_label: Set[str] = set()
-        # Measurement workflow state
-        self.measure_samples: Dict[str, List[float]] = {}
-        self.measure_baseline: Dict[str, float] = {}
-        self.measure_listeners: Dict[str, Optional[callable]] = {}
-        self.measure_timers: Dict[str, Optional[callable]] = {}
+        # Ergebnisse
         self.measure_results: Dict[str, float] = {}
-        self.measure_clamped: Dict[str, bool] = {}
-        self.measure_valid: Dict[str, bool] = {}
-        self.measure_reason: Dict[str, str] = {}
-        self.measure_stats: Dict[str, dict] = {}
-        self.measure_duration_s: int = 60
-        self.min_effect_w: int = 20
-        self.min_samples: int = 10
-        self.trim_fraction: int = 20  # percent for Trimmed Mean (0-45)
-        # Stabilization controls
-        self.pre_wait_s: int = 3
-        self.discard_first_n: int = 2
-        # Runtime per-circuit counters
-        self._collect_started_at: Optional[object] = None
-        self._collect_deadline: Optional[object] = None
-        self._discarded_counts: Dict[str, int] = {}
-        self.measuring_circuit: Optional[str] = None
-        # History of measurements per circuit
         self.measure_history: Dict[str, List[dict]] = {}
         self.measure_history_max: int = 50
+        self.store: Optional[Store] = None
+        # Einstellungen der Messung
+        self.measure_duration_s: int = 60
+        self.min_effect_w: int = 20
+        self.min_samples: int = 5
+        self.trim_fraction: int = 20  # Prozent, nur Trimmed Mean (0-45)
+        self.pre_wait_s: int = 15
+        self.discard_first_n: int = 0
         self.effect_strategy: str = "average"
-        # Guided workflow state
+        # Laufende Messung
+        self.recorder: Any = None
+        self.measure_switches: Dict[str, Any] = {}
+        self.measuring_circuit: Optional[str] = None
+        self.on_measured: Optional[Callable[[Any], Awaitable[None]]] = None
+        # Gefuehrter Ablauf
+        self.workflow: Any = None
         self.workflow_active: bool = False
+        self.workflow_phase: str = "idle"
+        self.workflow_instruction: str = ""
         self.workflow_queue: List[str] = []
         self.workflow_index: int = 0
         self.workflow_wait_s: int = 0
+        self.workflow_step_started_at: Optional[datetime] = None
+        self.workflow_step_seconds: float = 0
         self.workflow_notify_service: Optional[str] = None
-        self._workflow_saved_duration: Optional[int] = None
-        self.workflow_skip_circuits: Set[str] = set()
         self.workflow_notification_id: str = f"{DOMAIN}_workflow"
-        self.workflow_ignore_result_for: Optional[str] = None
-        # Guard to block starts while stopping workflow
-        self.block_measure_starts: bool = False
-        self.stopping_workflow: bool = False
-        # Origin of current measurement: 'workflow' or 'manual'
-        self.measurement_origin: Optional[str] = None
-        # Timestamp when the current workflow step started (UTC)
-        self.workflow_step_started_at: Optional[object] = None
         # RCD layout/grouping parsed from unterverteilung.yaml
         self.rcd_groups: List[Dict[str, object]] = []
         self.rcd_to_circuits: Dict[str, List[str]] = {}
 
     def is_safe(self, cid: str) -> bool:
         return cid in self.safe_circuits
+
+    @property
+    def active_duration_s(self) -> int:
+        """Dauer eines Messfensters; der Ablauf kann eine eigene vorgeben."""
+        return self.workflow_wait_s if self.workflow_active else self.measure_duration_s
+
+    async def async_save(self) -> None:
+        if self.store:
+            await self.store.async_save({"history": self.measure_history})

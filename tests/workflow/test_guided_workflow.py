@@ -31,6 +31,10 @@ async def test_guided_workflow_services(hass: HomeAssistant, sample_yaml, enable
     await hass.services.async_call(DOMAIN, "start_guided_analysis", {"circuits": cids[:2], "wait_s": 5}, blocking=True)
     await hass.async_block_till_done()
 
+    # Aufforderung bestaetigen: Sicherung ist aus
+    await hass.services.async_call(DOMAIN, "workflow_finish_current", {}, blocking=True)
+    await hass.async_block_till_done()
+
     for _ in range(5):
         status = hass.states.get("sensor.power_consumption_analyser_measurement_status")
         if status is not None and status.state.startswith("measuring:"):

@@ -2,7 +2,6 @@ from __future__ import annotations
 from typing import List, Dict
 from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
-from ..model import PCAData
 from .base import BasePCASensor
 from ..const import DOMAIN
 
@@ -31,6 +30,8 @@ class WorkflowProgressSensor(BasePCASensor):
             "done": done,
             "remaining": remaining,
             "current": current,
+            "phase": self.data.workflow_phase,
+            "instruction": self.data.workflow_instruction,
         }
 
     async def async_added_to_hass(self) -> None:

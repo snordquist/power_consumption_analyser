@@ -5,7 +5,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.power_consumption_analyser import DOMAIN
 
 @pytest.mark.asyncio
-async def exposes_selected_strategy_and_updates_on_select_change(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
+async def test_exposes_selected_strategy_and_updates_on_select_change(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="PCA",

@@ -42,20 +42,19 @@ async def test_pre_wait_blocks_samples_until_deadline(hass: HomeAssistant, sampl
     await hass.async_block_till_done()
 
     # Generate some changes; due to pre-wait, none should be collected
-    for v in [150, 120, 90, 110]:
-        hass.states.async_set("sensor.kitchen_plug_power", v)
+    for v in [450, 420, 390, 410]:
+        hass.states.async_set("sensor.home_consumption_now_w", v)
         await hass.async_block_till_done()
 
     # Finalize now
     await hass.services.async_call("switch", "turn_off", {"entity_id": switch_entity_id}, blocking=True)
     await hass.async_block_till_done()
 
-    samples = data.measure_samples.get(cid, [])
-    assert samples == []
+    assert data.measure_history[cid][-1]["samples"] == 0
 
 
 @pytest.mark.asyncio
-async def discard_first_n_ignores_initial_samples_after_pre_wait(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
+async def test_discard_first_n_ignores_initial_samples_after_pre_wait(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="PCA",
@@ -99,15 +98,15 @@ async def discard_first_n_ignores_initial_samples_after_pre_wait(hass: HomeAssis
 
     values = [60, 55, 45, 40]
     for v in values:
-        hass.states.async_set("sensor.kitchen_plug_power", v)
+        hass.states.async_set("sensor.home_consumption_now_w", v)
         await hass.async_block_till_done()
 
     await hass.services.async_call("switch", "turn_off", {"entity_id": switch_entity_id}, blocking=True)
     await hass.async_block_till_done()
 
-    samples = data.measure_samples.get(cid, [])
+    samples = data.measure_history[cid][-1]["samples"]
     # Expect len == len(values) - discard_first_n (>=0)
-    assert len(samples) == max(0, len(values) - 2)
+    assert samples == max(0, len(values) - 2)
 
     # Effect sensor should exist
     eff = hass.states.get(f"sensor.power_consumption_analyser_circuit_{cid.lower()}_effect")

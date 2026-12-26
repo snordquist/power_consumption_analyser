@@ -11,17 +11,11 @@ async def test_initializes_with_empty_collections(hass: HomeAssistant):
     assert data.energy_meters_by_circuit == {}
     assert data.meter_to_circuit == {}
     assert data.label_meters == set()
-    assert data.devices_with_label == set()
-    assert data.measure_samples == {}
-    assert data.measure_baseline == {}
-    assert data.measure_listeners == {}
-    assert data.measure_timers == {}
     assert data.measure_results == {}
     assert data.measure_history == {}
     assert data.workflow_queue == []
     assert data.workflow_index == 0
     assert data.workflow_wait_s == 0
-    assert data.workflow_skip_circuits == set()
     assert data.rcd_groups == []
     assert data.rcd_to_circuits == {}
 

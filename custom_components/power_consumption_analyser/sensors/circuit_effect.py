@@ -1,12 +1,14 @@
 from __future__ import annotations
 from typing import Optional
-from homeassistant.core import callback
-from ..const import DOMAIN
+from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from ..const import DOMAIN, SIGNAL_MEASURE
 from ..model import PCAData
 from .base import BasePCASensor
 
 class CircuitEffectSensor(BasePCASensor):
     _attr_native_unit_of_measurement = "W"
+    _attr_device_class = SensorDeviceClass.POWER
 
     def __init__(self, data: PCAData, circuit_id: str):
         super().__init__(data)
@@ -19,48 +21,29 @@ class CircuitEffectSensor(BasePCASensor):
 
     @property
     def native_value(self) -> Optional[float]:
-        val = self.data.measure_results.get(self._circuit_id)
-        if val is None:
-            return 0.0
-        return round(val, 2)
+        value = self.data.measure_results.get(self._circuit_id)
+        return None if value is None else round(value, 2)
 
     @property
     def extra_state_attributes(self) -> dict:
-        attrs = {}
-        if self._circuit_id in self.data.measure_results:
-            valid = getattr(self.data, "measure_valid", {}).get(self._circuit_id)
-            reason = getattr(self.data, "measure_reason", {}).get(self._circuit_id)
-            if valid is not None:
-                attrs["valid"] = valid
-            if reason:
-                attrs["reason"] = reason
-            clamped = getattr(self.data, "measure_clamped", {}).get(self._circuit_id)
-            if clamped is not None:
-                attrs["clamped"] = clamped
-
-        hist = self.data.measure_history.get(self._circuit_id, [])
-        effects = [h.get("effect", 0.0) for h in hist]
-        count = len(effects)
-        avg = round(sum(effects) / count, 2) if count else 0.0
-        mn = round(min(effects), 2) if effects else 0.0
-        mx = round(max(effects), 2) if effects else 0.0
-        stats = getattr(self.data, "measure_stats", {}).get(self._circuit_id, {})
+        history = self.data.measure_history.get(self._circuit_id, [])
+        last = history[-1] if history else {}
+        effects = [h.get("effect", 0.0) for h in history if h.get("valid", True)]
         return {
-            "history_size": len(hist),
+            "description": self.data.circuits[self._circuit_id].description,
+            "history_size": len(history),
             "history_max": self.data.measure_history_max,
-            "avg_effect": avg,
-            "min_effect": mn,
-            "max_effect": mx,
-            "last": hist[-1] if hist else None,
-            "samples": stats.get("samples"),
-            "median_off": stats.get("median_off"),
-            "mad": stats.get("mad"),
-            "sigma": stats.get("sigma"),
+            "avg_effect": round(sum(effects) / len(effects), 2) if effects else None,
+            "min_effect": min(effects) if effects else None,
+            "max_effect": max(effects) if effects else None,
+            "last": last or None,
+        } | {
+            key: last.get(key)
+            for key in ("valid", "reason", "clamped", "uncertainty_w", "samples", "median_off", "mad", "sigma",
+                        "meters_on_circuit", "silent_meters_w")
         }
 
     async def async_added_to_hass(self) -> None:
-        @callback
-        def _on_measure_finished(event):
-            if event.data.get("circuit_id") == self._circuit_id:
-                self.async_schedule_update_ha_state()
-        self.async_on_remove(self.hass.bus.async_listen(f"{DOMAIN}.measure_finished", _on_measure_finished))
+        self.async_on_remove(
+            async_dispatcher_connect(self.hass, SIGNAL_MEASURE, self.async_write_ha_state)
+        )

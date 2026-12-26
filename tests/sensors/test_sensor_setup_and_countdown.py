@@ -1,13 +1,14 @@
 import pytest
 from datetime import datetime, timedelta, timezone
 from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.power_consumption_analyser import DOMAIN
 
 
 @pytest.mark.asyncio
-async def sensor_entities_are_registered_on_setup(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
+async def test_sensor_entities_are_registered_on_setup(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="PCA",
@@ -37,7 +38,7 @@ async def sensor_entities_are_registered_on_setup(hass: HomeAssistant, sample_ya
 
 
 @pytest.mark.asyncio
-async def countdown_is_none_when_workflow_inactive(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
+async def test_countdown_is_zero_when_workflow_inactive(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="PCA",
@@ -54,11 +55,11 @@ async def countdown_is_none_when_workflow_inactive(hass: HomeAssistant, sample_y
 
     s = hass.states.get("sensor.power_consumption_analyser_countdown")
     assert s is not None
-    assert s.state in ("unknown", "unavailable")
+    assert s.state == "0"
 
 
 @pytest.mark.asyncio
-async def countdown_computes_remaining_seconds_when_active(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
+async def test_countdown_computes_remaining_seconds_when_active(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="PCA",
@@ -75,10 +76,10 @@ async def countdown_computes_remaining_seconds_when_active(hass: HomeAssistant, 
 
     data = hass.data[DOMAIN]
     data.workflow_active = True
-    data.workflow_wait_s = 30
+    data.workflow_step_seconds = 30
     data.workflow_step_started_at = datetime.now(timezone.utc) - timedelta(seconds=5)
 
-    # Force update
+    assert await async_setup_component(hass, "homeassistant", {})
     await hass.services.async_call("homeassistant", "update_entity", {"entity_id": "sensor.power_consumption_analyser_countdown"}, blocking=True)
     s = hass.states.get("sensor.power_consumption_analyser_countdown")
     assert s is not None
@@ -88,7 +89,7 @@ async def countdown_computes_remaining_seconds_when_active(hass: HomeAssistant, 
 
 
 @pytest.mark.asyncio
-async def countdown_is_zero_when_elapsed_exceeds_wait(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
+async def test_countdown_is_zero_when_elapsed_exceeds_wait(hass: HomeAssistant, sample_yaml, enable_custom_integrations):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="PCA",
@@ -105,9 +106,10 @@ async def countdown_is_zero_when_elapsed_exceeds_wait(hass: HomeAssistant, sampl
 
     data = hass.data[DOMAIN]
     data.workflow_active = True
-    data.workflow_wait_s = 3
+    data.workflow_step_seconds = 3
     data.workflow_step_started_at = datetime.now(timezone.utc) - timedelta(seconds=10)
 
+    assert await async_setup_component(hass, "homeassistant", {})
     await hass.services.async_call("homeassistant", "update_entity", {"entity_id": "sensor.power_consumption_analyser_countdown"}, blocking=True)
     s = hass.states.get("sensor.power_consumption_analyser_countdown")
     assert s is not None
@@ -116,7 +118,7 @@ async def countdown_is_zero_when_elapsed_exceeds_wait(hass: HomeAssistant, sampl
 
 
 @pytest.mark.asyncio
-async def rcd_layout_exposes_groups_and_preserves_circuit_order(hass: HomeAssistant, tmp_path, enable_custom_integrations):
+async def test_rcd_layout_exposes_groups_and_preserves_circuit_order(hass: HomeAssistant, tmp_path, enable_custom_integrations):
     yaml_path = tmp_path / "uv.yaml"
     yaml_path.write_text(
         """

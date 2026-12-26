@@ -48,14 +48,9 @@ views:
             - type: markdown
               title: Aktueller Schritt
               content: |
-                {% set wp = state_attr('sensor.power_consumption_analyser_workflow_progress', 'current') %}
-                {% set rem = states('sensor.power_consumption_analyser_countdown') %}
-                {% if wp %}
-                Schalte jetzt Stromkreis **{{ wp }}** AUS.  
-                Restzeit: **{{ rem if rem not in ['unknown','unavailable'] else '—' }} s**
-                {% else %}
-                Kein aktiver Schritt.
-                {% endif %}
+                {{ state_attr('sensor.power_consumption_analyser_workflow_progress', 'instruction') or 'Kein aktiver Schritt.' }}
+                {% set rem = states('sensor.power_consumption_analyser_countdown') | int(0) %}
+                {% if rem > 0 %}Noch **{{ rem }} s**{% endif %}
             - type: entities
               entities:
                 - entity: sensor.power_consumption_analyser_countdown

@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Power Consumption Analyser",
+        "data": {
+          "unterverteilung_path": "Path to unterverteilung.yaml",
+          "home_consumption": "House power sensor",
+          "safe_circuits": "Circuits never to measure (comma-separated)",
+          "untracked_number": "Untracked number (optional)",
+          "grid_power": "Grid power sensor (optional)",
+          "tracked_power_sum": "Tracked power sum sensor (optional)"
+        },
+        "data_description": {
+          "home_consumption": "Total house power. Choose the fastest sensor available (10 s or better); a slow one makes load changes look untracked."
+        }
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Measurement settings",
+        "data": {
+          "home_consumption": "House power sensor",
+          "safe_circuits": "Circuits never to measure (comma-separated)",
+          "measure_duration_s": "Window length (s)",
+          "pre_wait_s": "Settling time after switching (s)",
+          "discard_first_n": "Discard first samples",
+          "min_samples": "Minimum samples",
+          "min_effect_w": "Ignore effects below (W)",
+          "effect_strategy": "Averaging method",
+          "trim_fraction": "Trim fraction (%)",
+          "history_size": "Results kept per circuit"
+        },
+        "data_description": {
+          "home_consumption": "Total house power. Choose the fastest sensor available (10 s or better); a slow one makes load changes look untracked.",
+          "pre_wait_s": "Must be longer than the delay of the house power sensor."
+        }
+      }
+    }
+  }
+}

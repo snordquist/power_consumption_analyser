@@ -25,7 +25,7 @@ Then point your IDE to use this interpreter (the `.venv`) for indexing and type 
   - Path to `unterverteilung.yaml`.
   - Safe circuits list (IDs that must not be analyzed).
   - Untracked number entity (default `number.stromberbrauch_nicht_erfasst`).
-  - Baseline sensors (grid power and tracked power sum).
+  - House power sensor: the total consumption of the house. Pick the fastest one you have (10 s or better).
 
 Services (Developer Tools -> Services):
 - `power_consumption_analyser.select_circuit` with `circuit_id`, `session_id` (optional)
@@ -72,11 +72,13 @@ Post-install:
   - Textual status of the analysis/workflow, including step hints.
 - `sensor.power_consumption_analyser_circuit_<ID>_effect`
   - Per-circuit measured effect on untracked power (W). Positive means turning OFF that circuit reduced untracked (candidate consumer on that circuit). Negative typically indicates opposing behavior or measurement noise (see Edge cases).
-  - Attributes: valid (bool), clamped (bool), samples (int), mad (Median Absolute Deviation), sigma (≈ robust σ).
-- `sensor.power_consumption_analyser_summary_effect`
+  - `unknown` until the circuit has been measured. Results survive restarts.
+  - Attributes: valid, reason, clamped, uncertainty_w (± 95 % from the scatter of the samples), samples, mad, sigma, meters_on_circuit, `last` (full record including baseline_before, baseline_after and drift_w).
+  - `silent_meters_w`: load of meters that did not report since switching off. If one of them is on the circuit, the effect is too small by at most this amount.
+- `sensor.power_consumption_analyser_measurement_summary`
   - Aggregation/summary across circuits for quick overview.
 - `sensor.power_consumption_analyser_workflow_progress`
-  - Attributes: queue, index, done, remaining, current.
+  - Attributes: queue, index, done, remaining, current, phase, instruction.
 - `sensor.power_consumption_analyser_countdown`
   - Remaining seconds for the current step; used by dashboard and notifications.
 - `sensor.power_consumption_analyser_selected_strategy`
@@ -95,7 +97,13 @@ Use Options flow or the device select to choose the default strategy.
 - Median of Means
   - Splits samples into equal bins, computes means, and takes the median of those means. Robust against bursts/outliers.
 
-The computed effect is `baseline − avg_off`, where baseline is the initial untracked value at measurement start and avg_off is the strategy’s estimate of the OFF window. Small effects under Min Effect Threshold are clamped to 0 (clamped = true).
+The strategy is applied to every window. The effect is `mean(before, after) − off`:
+
+- **before**: the window that ends when you are asked to switch the circuit off (or when you start a manual measurement).
+- **off**: starts after the settling time (Pre Wait). If there are fewer than Min Samples, it is extended twice at most.
+- **after**: guided workflow only, measured once the circuit is on again. It cancels loads that changed meanwhile.
+
+One sample is taken per report of the house power sensor, never per meter report. A meter that disappears during the OFF window sits on that circuit; its stale last value counts as 0 W. Small effects under Min Effect Threshold are clamped to 0 (clamped = true, `raw_effect` keeps the value).
 
 ## Configuration entities (Device page)
 - `number.power_consumption_analyser_measure_duration` (s)
@@ -107,7 +115,7 @@ The computed effect is `baseline − avg_off`, where baseline is the initial unt
 - `number.power_consumption_analyser_trim_fraction` (%)
   - Used by Trimmed Mean; 0–45% of samples trimmed from both ends.
 - `number.power_consumption_analyser_pre_wait_s` (s)
-  - Pre-wait before collecting OFF samples to stabilize baseline (0–30s). Samples during this time are ignored.
+  - Pre-wait before collecting OFF samples to let meters settle (0–120s, default 15); must exceed the delay of the house power sensor. Samples during this time are ignored.
 - `number.power_consumption_analyser_discard_first_n`
   - Discard the first N OFF samples after pre-wait.
 - `select.power_consumption_analyser_effect_strategy`
@@ -121,9 +129,9 @@ Services (Developer Tools → Services):
   - Data: `circuits` (optional list), `skip_circuits` (list), `wait_s` (int), `notify_service` (str)
   - Builds a queue from circuits or from all non-safe circuits; schedules steps with countdown and notifications.
 - `power_consumption_analyser.workflow_finish_current`
-  - Finish current step immediately (mapped to “Weiter” button on dashboard).
+  - “Weiter”: confirms the open step. Per circuit: switch off → confirm → measuring → switch on → confirm → comparison → next circuit. While a window is running it ends that window early.
 - `power_consumption_analyser.workflow_skip_current`
-  - Ignore current result and move on.
+  - Leave out this circuit. If it is already off, you are first asked to switch it on again.
 - `power_consumption_analyser.workflow_stop` / `workflow_restart`
   - Stop or restart the workflow.
 - `power_consumption_analyser.set_default_notify_service`
@@ -140,9 +148,11 @@ Device buttons:
 - Circuit effect positive (+W):
   - When OFF, untracked decreased by this amount. The circuit likely contains untracked consumers.
 - Circuit effect negative (−W):
-  - When OFF, untracked increased. Typical causes: baseline drift (other loads changed), measurement noise, metered load on that circuit that was included in tracked baseline, or timing issues.
+  - When OFF, untracked increased. Typical causes: other loads changed (only manual measurements lack the comparison afterwards), measurement noise, or a meter elsewhere that dropped out during the OFF window (see meters_on_circuit).
 - clamped = true:
   - Effect magnitude is below Min Effect Threshold; treated as 0.
+- valid = false and reason `drift:X`:
+  - Before and after differ by more than the effect; something else was switched. Repeat the circuit.
 - valid = false and reason like `too_few_samples:X<Y`:
   - Not enough OFF samples; increase duration, reduce discard_first_n, or reduce min_samples.
 - High MAD/σ even after pre-wait and discards:
@@ -150,13 +160,17 @@ Device buttons:
 
 Edge cases and guidance:
 - Home or meters unavailable/unknown:
-  - The integration guards against unavailable states; effects may be 0 or unknown if inputs are missing.
+  - Without a house value, untracked power is unknown. A missing meter counts as 0 W and is listed in the attribute `unavailable_meters`.
 - Negative untracked values:
-  - Clamped to ≥0 when computing untracked and baseline; persistent negatives indicate meter duplication or wrong sign on a meter.
+  - The state is clamped to 0, the attribute `raw_w` is not, and measurements use the raw value. Persistent negatives indicate a meter counted twice or with the wrong sign.
+- Short spikes after a load switches:
+  - The house sensor lags behind the meter. Use a faster house sensor (Configure → House power sensor).
+- Device labelled `EnergyMeter` with several power sensors (three-phase meters):
+  - Ignored with a log warning, because total and phases would be counted twice. Label the right entity instead.
 - No meter change during OFF:
   - If mapped meters for the circuit never fluctuate when OFF, results may be invalid; ensure correct meter-to-circuit mapping.
 - Quick clicks without switching OFF:
-  - Pre-wait and discard_first_n reduce false readings; consider raising min_samples and using robust strategies.
+  - The measurement only starts once you confirm that the circuit is off.
 
 ## unterverteilung.yaml
 - Circuits: `circuits: [{ id: '1F1', energy_meters: ['sensor.xyz_power'], ... }, ...]`

@@ -13,10 +13,8 @@ class MeasurementStatusSensor(BasePCASensor):
 
     @property
     def native_value(self) -> str:
-        if getattr(self.data, "stopping_workflow", False):
-            return "idle"
         if self.data.measuring_circuit:
-            return f"measuring:{self.data.measuring_circuit}:{self.data.measure_duration_s}s"
+            return f"measuring:{self.data.measuring_circuit}:{self.data.active_duration_s}s"
         return "idle"
 
     async def async_added_to_hass(self) -> None:
